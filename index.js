@@ -4,6 +4,8 @@ const { google } = require('googleapis');
 const archiver = require('archiver');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const { exec } = require('child_process');
 
 // --- Configuration ---
 const RCON_HOST = process.env.RCON_HOST || '127.0.0.1';
@@ -22,6 +24,7 @@ let rconClient = null;
 let playersOnline = 0;
 let timeSinceLastSave = 0;
 let timeSinceLastBackup = 0;
+let timeSinceLastStats = 0;
 let isServerEmpty = true; // Assume empty until proven otherwise
 let pendingFinalBackup = false; // Flag to trigger one last backup after everyone leaves
 
@@ -107,6 +110,34 @@ async function checkPlayerCount() {
         }
     } catch (e) {
         console.error('[Player Check] Error running list command:', e);
+    }
+}
+
+/**
+ * Logs current CPU, RAM, and Disk space
+ */
+function logSystemResources() {
+    try {
+        const totalMem = (os.totalmem() / 1024 / 1024 / 1024).toFixed(2);
+        const freeMem = (os.freemem() / 1024 / 1024 / 1024).toFixed(2);
+        const usedMem = (totalMem - freeMem).toFixed(2);
+
+        exec('df -h /', (error, stdout) => {
+            let diskInfo = "Unknown";
+            if (!error && stdout) {
+                const lines = stdout.split('\n');
+                if (lines.length > 1) {
+                    const parts = lines[1].trim().split(/\s+/);
+                    if (parts.length >= 5) {
+                        diskInfo = `${parts[3]} Free / ${parts[1]} Total (${parts[4]} Used)`;
+                    }
+                }
+            }
+
+            console.log(`\n[System Resources] 🧠 RAM: ${usedMem}GB / ${totalMem}GB | 💿 Disk: ${diskInfo}\n`);
+        });
+    } catch (e) {
+        // Ignore errors to not disrupt server logic
     }
 }
 
@@ -303,6 +334,13 @@ async function tick() {
                 pendingFinalBackup = false;
             }
         }
+    }
+
+    // 3. System Activity Logging (Runs every 5 minutes regardless of players to confirm bot life)
+    timeSinceLastStats += 60 * 1000;
+    if (timeSinceLastStats >= 5 * 60 * 1000) {
+        logSystemResources();
+        timeSinceLastStats = 0;
     }
 }
 

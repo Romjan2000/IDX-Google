@@ -72,7 +72,7 @@ if [ ! -f "playit" ]; then
     chmod +x playit
 fi
 
-nohup ./playit > playit.log 2>&1 &
+nohup ./playit --secret_path playit.toml > playit.log 2>&1 &
 PLAYIT_PID=$!
 echo -e "${GREEN}✓ Playit running in background (PID: $PLAYIT_PID)${NC}"
 
@@ -81,8 +81,27 @@ echo -e "${CYAN}  Important: If this is your first time, check playit.log for yo
 echo -e "${CYAN}  claim link! Run 'cat playit.log' in another terminal to find it!    ${NC}"
 echo -e "${CYAN}========================================================================${NC}"
 
-# --- 4. Start Uptime Monitor (Skipping for IDX, usually relies on web server or python HTTP server) ---
-# echo -e "\n${YELLOW}[4/5] Skipping Uptime Monitor for IDX environment...${NC}"
+# --- 4. Display System Resources ---
+echo -e "\n${YELLOW}[4/5] Checking Google IDX System Resources...${NC}"
+echo -e "${CYAN}-------------------------------------------------${NC}"
+# Disk Space (Root mount)
+DISK_FREE=$(df -h / | awk 'NR==2 {print $4}')
+DISK_TOTAL=$(df -h / | awk 'NR==2 {print $2}')
+echo -e "${GREEN}💿 Disk Space:${NC} ${DISK_FREE} Free / ${DISK_TOTAL} Total"
+
+# Memory (awk parsing free -m)
+if command -v free >/dev/null 2>&1; then
+    RAM_FREE=$(free -m | awk 'NR==2{print $7}')
+    RAM_TOTAL=$(free -m | awk 'NR==2{print $2}')
+    echo -e "${GREEN}🧠 Available RAM:${NC} ${RAM_FREE}MB / ${RAM_TOTAL}MB"
+else
+    echo -e "${GREEN}🧠 Available RAM:${NC} (Command 'free' unavailable in this container)"
+fi
+
+# CPU Processors
+CPU_CORES=$(nproc)
+echo -e "${GREEN}⚙️ CPU Cores:${NC} ${CPU_CORES} threads available"
+echo -e "${CYAN}-------------------------------------------------${NC}"
 
 # --- 5. Start Minecraft Server ---
 echo -e "\n${YELLOW}[5/5] Starting Minecraft Server...${NC}"
